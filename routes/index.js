@@ -1,75 +1,51 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 const router = express.Router();
-
-
 import { Student } from '../models/student.js';
 import { College } from '../models/college.js';
-
-// Read
-router.get('/liststudents', (req, res) => {
-  //res.send('Welcome to the Student Management API');
-
+import authMiddleware from '../middleware/authMiddleware.js';
+import authorize from '../middleware/roleMiddleware.js';
+// list of students with college details in dashboard page
+router.get('/list',authMiddleware, authorize("student","leader"), (req, res) => {
   Student.aggregate([
     {
-        $lookup: {
-            from: "colleges",
-            localField: "college",
-            foreignField: "_id",
-            as: "collegeDetails"
-        }
-    },
-    {
-        $unwind: "$collegeDetails"
-    },
-    {
-        $match: {
-            status: "Active"
-        }
-    },
-    {
-        $group: {
-            _id: "$status",
-            totalStudents: { $sum: 1 },
-            students: {
-                $push: {
-                    name: "$name",
-                    age: "$age",
-                    collegeName: "$collegeDetails.collegeName",
-                    phoneNumber: "$collegeDetails.phoneNumber"
-                }
-            }
-        }
-    },{
-    $sort: { createdAt: 1 }
-   }
-])
-  .then(students => res.json(students))
-  .catch(err => res.status(500).json({ error: err.message }));
+      $lookup: {
+        from: "colleges",
+        localField: "college",
+        foreignField: "_id",
+        as: "collegeDetails"
+      }
+    }
+  ])
+    .then(students => res.json(students))
+    .catch(err => res.status(500).json({ error: err.message }));
 
 
 
 });
-// Create
-router.post('/students', async (req, res) => {
+// Student registration API
+router.post('/register', async (req, res) => {
   try {
-
-    console.log('Request body:', req.body); // Log the request body for debugging4
-
-    console.log('Request query:', req.query); // Log the request query for debugging
-
-
-    console.log('Request params:', req.params); // Log the request params for debugging
-
-
-    const { name, age, status, college } = req.body;
+    const { name, age, status, college, email, password,role } = req.body;
 
     if (!name || !age) {
       const error = new Error('Name and age are required');
       error.statusCode = 400;
       throw error;
     }
-    await Student.create({ name, age, status, college });
-    res.status(201).json({ message: 'Student created', student: { name, age, status, college } });
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    let existingStudent = await Student.findOne({ email });
+    if (existingStudent) {
+      const error = new Error('Email already exists');
+      error.statusCode = 400;
+      throw error;
+    }
+    let saveStudentObj = { password: hashedPassword, name, age, status, college, email, role };
+
+    await Student.create(saveStudentObj);
+    res.status(201).json({ message: 'Student created', student: { name, age, status, college, email, role } });
 
 
   } catch (error) {
@@ -77,8 +53,8 @@ router.post('/students', async (req, res) => {
   }
 });
 
-// Update
-router.put('/students/:id', async (req, res) => {
+// update student details
+router.put('/students/:id',authMiddleware,authorize("leader"), async (req, res) => {
   try {
     const { id } = req.params;
     const { name, age, status } = req.body;
@@ -111,9 +87,9 @@ router.put('/students/:id', async (req, res) => {
   }
 });
 
-// Delete
+// delete student details
 
-router.delete('/students/:id', async (req, res) => {
+router.delete('/students/:id',authMiddleware,authorize("leader"), async (req, res) => {
   try {
     const { id } = req.params;
     const deletedStudent = await Student.findByIdAndDelete(id);
@@ -128,8 +104,8 @@ router.delete('/students/:id', async (req, res) => {
     res.status(400).json({ error: error.message });
   }
 });
-// Create 
-router.post('/colleges', async (req, res) => {
+// create college API 
+router.post('/colleges',authMiddleware,authorize("leader"), async (req, res) => {
   try {
     const { collegeName, phoneNumber, status } = req.body;
     if (!collegeName || !phoneNumber) {
@@ -143,11 +119,60 @@ router.post('/colleges', async (req, res) => {
     res.status(400).json({ error: error.message });
   }
 });
-//  Read
-router.get('/listcolleges', (req, res) => {
+//  list colleges API
+router.get('/listcolleges',authMiddleware,authorize("leader"), (req, res) => {
   College.find()
     .then(colleges => res.json(colleges))
     .catch(err => res.status(500).json({ error: err.message }));
 });
+// login API
+router.post('/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const student = await Student.findOne({ email });
+
+    if (!student) {
+      return res.status(404).json({
+        message: 'Student not found'
+      });
+    }
+
+    const isMatch = await bcrypt.compare(
+      password,
+      student.password
+    );
+
+    if (!isMatch) {
+      return res.status(401).json({
+        message: 'Invalid password'
+      });
+    }
+
+    console.log(process.env.JWT_SECRET);
+
+    const token = jwt.sign(
+      { id: student._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    res.json({
+      message: 'Login successful',
+      token,
+      student: {
+        id: student._id,
+        name: student.name,
+        email: student.email,
+        role: student.role,
+      }
+    });
+
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+
 
 export default router;

@@ -1,9 +1,19 @@
+import 'dotenv/config'
 import express from 'express';
 import routes from './routes/index.js';
+import cors from 'cors';
 
 const app = express();
+
+const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5175';
+
+app.use(cors({
+  origin: clientOrigin
+}));
 app.use(express.json());
 app.use('/api', routes);
+
+
 
 
 // Connect to the database
