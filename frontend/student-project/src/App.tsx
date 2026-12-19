@@ -45,6 +45,7 @@ function AuthPage() {
     setNotice('')
 
     try {
+      // REST API call from frontend to the backend for login or registration
       const response = await fetch(`http://localhost:8500/api/${mode}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

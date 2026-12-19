@@ -1,6 +1,10 @@
 import mongoose from 'mongoose'
+//Specify DNS servers to avoid DNS resolution issues in certain environments  
+// -- MongoDB Atlas requires DNS resolution to connect to the cluster. If your environment has DNS resolution issues, you can specify DNS servers to use for resolving the MongoDB Atlas cluster hostname.
+import dns from 'node:dns';
+dns.setServers(['8.8.8.8', '8.8.4.4']);
 
-const databaseUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/student-app';
+const databaseUri = process.env.MONGODB_URI ;
 
 export const connectDatabase = async (uri = databaseUri) => {
   if (!uri) {

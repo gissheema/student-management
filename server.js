@@ -5,7 +5,7 @@ import cors from 'cors';
 
 const app = express();
 
-const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5175';
+const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 app.use(cors({
   origin: clientOrigin

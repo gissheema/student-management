@@ -28,6 +28,8 @@ function DashboardPage() {
 
     async function loadStudents() {
       try {
+
+      // REST API call to fetch student data from the backend to the frontend
         const response = await fetch('http://localhost:8500/api/list', {
           headers: { Authorization: `Bearer ${token}`, role: localStorage.getItem('studentRole') || '' },
           signal: controller.signal,
